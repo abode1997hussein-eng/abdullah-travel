@@ -209,7 +209,7 @@ FIELDS = [  # الحقل، دالة تطابق عنوان العمود (بدون
     ("hotel", lambda h: h in ("الفندق", "اسمالفندق", "اسمالمنتجع", "الفندقفيبانكوك", "اسمالفندقمسقط", "فندقتونس", "فندقالعقبة",
                               "فنادقباتومي", "اسمالفندقاسطنبول", "اسمالفندقفياسطنبول")),
     ("stars", lambda h: h in ("تقيمالفندق", "فئةالفندق", "الفئة")),
-    ("loc", lambda h: h in ("الموقع", "موقعالفندق")),
+    ("loc", lambda h: h in ("الموقع", "موقعالفندق", "الموفع")),
     ("dur", lambda h: h in ("مدةالبقاء", "الايام", "عددالايام", "المدة", "عددالأيام")),
     ("stay", lambda h: h == "الاقامة"),
     ("prog", lambda h: h == "البرنامج"),
@@ -579,6 +579,31 @@ def load(path):
             ds += [d for d in future(table_dates(t, year_less=True)) if d not in ds]
         return rows, sorted(ds, key=lambda d: d[6:] + d[3:5] + d[:2])
     add("بيروت", beirut)
+
+    # بيروت فلاي أربيل: كل أربعاء وسبت (مكتوبة بالخلية، بلا تواريخ)
+    bfe = one("بيروت فلاي اربيل ", "بيروت فلاي أربيل")
+    add("بيروت – فلاي أربيل", lambda: (opts(bfe, prog=lambda v, _: plan_len(v["dur"])), []))
+
+    # القاهرة رأس السنة: إضافة ليلة رأس السنة لكل فندق بعمود خاص ← تنكتب ويا الفندق
+    def cai_ny():
+        rows, ds = [], []
+        for t in tabs(" القاهرة راس السنة", "القاهرة رأس السنة"):
+            title, h, body = t
+            out = opts(t, prog=lambda v, _: "8 أيام / 7 ليالي" if "قاهره - شرم" not in title else "8 أيام / 7 ليالي · 4 القاهرة + 3 شرم الشيخ")
+            k = 0
+            for r in body:
+                v = cells(h, r, {})
+                if money(v.get("sell")) is None:
+                    continue
+                ny = [clean(c) for c in r if "$" in c and ("بالغ" in c or "للشخص" in c)]
+                if ny:
+                    out[k]["الموقع"] = " · ".join(x for x in [out[k]["الموقع"], "ليلة رأس السنة: +" + re.sub(r"\s*\n\s*", "، ", ny[0])] if x)
+                k += 1
+            rows += out
+            if out:
+                ds += [d for d in future(table_dates(t)) if d not in ds]
+        return rows, ds
+    add("القاهرة رأس السنة", cai_ny)
 
     # بدون طيران: تايلند (نفس جداول تايلند) وبيروت (السعر للشخص بالدبل، والسنكل)
     thl = tabs("تايلنــــد بدون طيران ", "تايلند بدون طيران")
