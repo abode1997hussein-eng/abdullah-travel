@@ -725,10 +725,13 @@ def load(path):
         return opts(t, prog=pl), future(table_dates(t))
     add("اسطنبول + أنطاليا", ist_ayt)
 
+    # تبويب «دبي»: إذا بيه حفلة راشد الماجد ينقرا كروب الحفلة، وإلا كروب دبي العادي (مو الاثنين)
     dxb = one("دبي ")
-    # المدة بعمود «عدد الايام»، وإذا انشال العمود تنقرا من خلية التاريخ («كروب دبي 6 ايام 5 ليالي»)
-    add("دبي", lambda: (opts(dxb, prog=lambda v, _: plan_len(v.get("dur") or v.get("date", ""))), future(table_dates(dxb))))
-    drm = one("دبي + حفلة راشد الماجد", "دبي & حفلة راشد الماجد")
+    rashed = bool(dxb) and any("راشد" in c for r in [[dxb[0]]] + dxb[2] for c in r)
+    if not rashed:
+        # المدة بعمود «عدد الايام»، وإذا انشال العمود تنقرا من خلية التاريخ («كروب دبي 6 ايام 5 ليالي»)
+        add("دبي", lambda: (opts(dxb, prog=lambda v, _: plan_len(v.get("dur") or v.get("date", ""))), future(table_dates(dxb))))
+    drm = dxb if rashed else one("دبي + حفلة راشد الماجد", "دبي & حفلة راشد الماجد")
     add("دبي + حفلة راشد الماجد", lambda: (opts(drm, prog=lambda v, _: plan_len(v.get("date", ""))), future(table_dates(drm))))
 
     def dxb_ny():  # المدة بعمود بلا عنوان جنب اسم الفندق
