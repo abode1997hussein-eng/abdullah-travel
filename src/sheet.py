@@ -247,6 +247,11 @@ def tables(rows, gaps=False):
                 j += 1
                 continue
             if not any(clean(r[h[f]]) for f in ("sell", "hotel", "dur", "hotel2") if f in h):
+                # سطر بيه خلية أو خليتين بس (مثل العمولة) وبعده أسعار بنفس الجدول: ما يوقف الجدول
+                nxt = rows[j + 1] + [""] * 30 if j + 1 < len(rows) and not header(rows[j + 1]) else None
+                if nxt and sum(1 for x in rows[j] if clean(x)) <= 2 and money(clean(nxt[h["sell"]])) is not None:
+                    j += 1
+                    continue
                 break
             body.append(r)
             j += 1
@@ -408,10 +413,11 @@ def load(path):
         TRIED.add(name)
         USED.clear()
         try:
-            rows, ds = fn()
+            got = fn()
+            rows, ds = got[0], got[1]
             if not rows:
                 raise ValueError("ما بيه أسعار")
-            live[name] = {"rows": rows, "dates": ds, "notes": table_notes(USED)}
+            live[name] = {"rows": rows, "dates": ds, "notes": (list(got[2]) if len(got) > 2 else []) + table_notes(USED)}
         except Exception as e:  # noqa: BLE001 — كروب واحد خربان ما يوقف الباقي
             errs.append("%s: %s" % (name, e))
 
@@ -453,6 +459,8 @@ def load(path):
         title, h, body = t
         if "date" not in h and body:
             i = next((i for i, c in enumerate(body[0]) if dates(c)), None)
+            if i is None:  # تواريخ بلا سنة («27-12»)
+                i = next((i for i, c in enumerate(body[0]) if dates(c, True)), None)
             if i is not None:
                 h = dict(h, date=i)
         return title, h, body
@@ -560,7 +568,7 @@ def load(path):
     add("القاهرة", lambda: (opts(cai[0]), table_dates(cai[0])))
     add("القاهرة + شرم الشيخ", lambda: (opts(cai[1]), table_dates(cai[1])))
 
-    for name, tab in (("مسقط من بغداد", ("مسقط بغداد  ", "مسقط بغداد& اربيل   ", "رحلات مسقط")), ("مسقط من أربيل", ("مسقط اربيل ",))):
+    for name, tab in (("مسقط من بغداد", ("مسقط بغداد  ", "مسقط بغداد& اربيل   ", "رحلات مسقط", "مسقط")), ("مسقط من أربيل", ("مسقط اربيل ",))):
         t = one(*tab)
         add(name, lambda t=t: (opts(t, prog=muscat_plan), table_dates(t)))
 
@@ -641,7 +649,17 @@ def load(path):
     for name, tab in (("حفلة كاظم الساهر رأس السنة في بيروت – العراقية", ("بيروت راس السنه عراقية ",)),
                       ("حفلة كاظم الساهر وشيرين رأس السنة في بيروت", ("بيروت حفلة كاظم&شيرين", "بيروت حفلة كاظم وشيرين"))):
         t = one(*tab)
-        add(name, lambda t=t: (opts(t, prog=lambda v, _: plan_len(v["dur"])), future(table_dates(date_col(t)))))
+
+        def concert(t=t, tab=tab):
+            # مواعيد الحفلات مكتوبة بسطر تحت الجدول («حفل كاظم الساهر يوم 28-12») ← ملاحظات الكروب
+            try:
+                raw = find(book, *tab)
+            except KeyError:
+                raw = []
+            extra = [re.sub(r"\s+", " ", x).strip() for r in raw for c in r for x in clean(c).split("\n")
+                     if x.strip().startswith("حفل") and dates(x, True)]
+            return (opts(t, prog=lambda v, _: plan_len(v["dur"])), future(table_dates(date_col(t), year_less=True)), extra)
+        add(name, concert)
 
     # بيروت رأس السنة (العراقية، بدون حفلة): المدة بالعمود الثاني (عمود «عدد الايام» قديم)، والتواريخ بلا سنة
     def bey_ny():

@@ -98,7 +98,7 @@ def apply_sheet(path):
         # إضافات وخصومات مكتوبة بالأكسل (بخانة التاريخ أو الملاحظات) تطلع بملاحظات الكروب، إذا مو مكتوبة أصلاً
         nums = lambda x: {re.sub(r"\D", "", n) for n in re.findall(r"\d[\d,.]*", x)} - {""}
         have = nums(head["ملاحظة"] + head["التواريخ"])
-        extra = [x for x in live[name].get("notes", []) if not nums(x) <= have]
+        extra = [x for x in live[name].get("notes", []) if sheet.dates(x, True) or not nums(x) <= have]
         if extra:
             head["ملاحظة"] = "؛".join(extra + [x for x in [head["ملاحظة"]] if x])
         if live[name]["dates"]:
