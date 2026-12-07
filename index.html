@@ -361,8 +361,8 @@ dialog.sheet:not([open]){display:none}
 .from b{font-size:30px;font-weight:700;color:var(--accent-2);font-variant-numeric:tabular-nums}
 
 /* forms */
-.trip{display:flex;flex-wrap:wrap;gap:6px}
-.trip label{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:#FFFFFF;cursor:pointer}
+.trip{display:flex;flex-wrap:nowrap;gap:6px}
+.trip label{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;white-space:nowrap;gap:6px;font-size:13px;font-weight:600;padding:9px 6px;border-radius:12px;border:1px solid var(--line);background:#FFFFFF;cursor:pointer}
 .trip label.on{background:var(--accent);border-color:var(--accent);color:#FFFFFF;font-weight:600}
 .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -555,9 +555,10 @@ a.alc{text-decoration:none;color:var(--ink)}
 .club .clbig .ico{width:38px;height:38px}
 .club .field{text-align:start}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
-.ialist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media (min-width:760px){.ialist{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.ialist a{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--tile);color:inherit;text-decoration:none}
+.ialist{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;scrollbar-width:none}
+.ialist::-webkit-scrollbar{display:none}
+@media (min-width:760px){.ialist{flex-wrap:wrap;overflow:visible}}
+.ialist a{flex:0 0 auto;scroll-snap-align:start;display:grid;gap:2px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;text-align:center;background:var(--tile);color:inherit;text-decoration:none}
 .ialist a:hover{border-color:var(--accent)}
 .ialist b{font-size:15px}
 .ialist .ip{font-size:18px;font-weight:800;color:var(--accent-2);font-variant-numeric:tabular-nums}
@@ -726,6 +727,15 @@ a.alc{text-decoration:none;color:var(--ink)}
   </div>
 </section>
 
+<!-- ============ الكروبات ============ -->
+<section class="sec" id="groups">
+  <div class="wrap">
+    <div class="sh"><h2 data-t="gH2">الوجهات الرائجة</h2><p data-t="gIntro">أقل سعر للشخص بالغرفة المزدوجة. اضغط على الكروب حتى تشوف كل فندق وفئته وسعره، وتثبّت الحجز.</p></div>
+    <div class="chips" id="gchips" role="group"></div>
+    <div class="grid" id="gcards"></div>
+  </div>
+</section>
+
 <!-- ============ أرخص رحلات الطيران ============ -->
 <section class="sec" id="deals">
   <div class="wrap">
@@ -740,15 +750,6 @@ a.alc{text-decoration:none;color:var(--ink)}
   <div class="wrap">
     <div class="sh"><h2 data-t="iaH2">الخطوط الجوية العراقية من بغداد</h2><p data-t="iaIntro">اختار وجهتك واطلب السعر بالواتساب، ونرجعلك بأحسن سعر.</p></div>
     <div class="ialist" id="ialist"></div>
-  </div>
-</section>
-
-<!-- ============ الكروبات ============ -->
-<section class="sec" id="groups">
-  <div class="wrap">
-    <div class="sh"><h2 data-t="gH2">الوجهات الرائجة</h2><p data-t="gIntro">أقل سعر للشخص بالغرفة المزدوجة. اضغط على الكروب حتى تشوف كل فندق وفئته وسعره، وتثبّت الحجز.</p></div>
-    <div class="chips" id="gchips" role="group"></div>
-    <div class="grid" id="gcards"></div>
   </div>
 </section>
 
