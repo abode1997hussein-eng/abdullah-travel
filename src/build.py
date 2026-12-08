@@ -179,11 +179,22 @@ if "--sheet" in sys.argv:
     apply_sheet(sys.argv[sys.argv.index("--sheet") + 1])
 
 photos = {f[:-5] for f in os.listdir(os.path.join(SITE, "assets/photos")) if f.endswith(".webp")}
+# صور حقيقية بدقة عالية لكل وجهة (ورأس السنة صورة احتفال): تنعرض قبل الجزر والصور القديمة
+REAL_DIR = os.path.join(SITE, "assets/real")
+real = {f[:-5] for f in os.listdir(REAL_DIR) if f.endswith(".webp")} if os.path.isdir(REAL_DIR) else set()
 # جزر 3D مرسومة لكل كروب؛ إذا الجزيرة موجودة تنعرض بدل الصورة الحقيقية
 islands = {f[:-5] for f in os.listdir(os.path.join(SITE, "assets/islands")) if f.endswith(".webp")}
 HERO = ()  # الواجهة صارت سماء متحركة بطيارات مرسومة، فما بيها صور تحتاج ذكر مصوّر
 flags = {f[:-4] for f in os.listdir(os.path.join(SITE, "assets/flags")) if f.endswith(".svg")}
 credits = json.load(open(os.path.join(SITE, "assets/photos/credits.json"), encoding="utf-8"))
+if os.path.exists(os.path.join(REAL_DIR, "credits.json")):
+    credits.update(json.load(open(os.path.join(REAL_DIR, "credits.json"), encoding="utf-8")))
+
+
+def real_key(name, code):
+    """الصورة الحقيقية للكروب: حسب اسمه (data.REAL)، وإلا حسب رمز صورته."""
+    k = getattr(data, "REAL", {}).get(name) or code
+    return k if k in real else ""
 
 
 def split(s):
@@ -230,7 +241,8 @@ def groups(L):
                 "notes": [T(x, L) for x in split(r["ملاحظة"])], "req": [T(x, L) for x in split(r["المتطلبات"])],
                 "tickets": [T(x, L) for x in split(r["التذاكر"])],
                 "child": price(r["الطفل بدون سرير"]), "infant": price(r["الرضيع"]),
-                "img": ("assets/islands/%s.webp" % r["الصورة"] if r["الصورة"] in islands else
+                "img": ("assets/real/%s.webp" % real_key(name, r["الصورة"]) if real_key(name, r["الصورة"]) else
+                        "assets/islands/%s.webp" % r["الصورة"] if r["الصورة"] in islands else
                         "assets/photos/%s.webp" % r["الصورة"] if r["الصورة"] in photos else ""),
                 "route": route(name, code, r["الطيران"]),
                 "opts": [],
@@ -303,7 +315,7 @@ DATA["manual"] = MANUAL
 if MISSING:
     print("ترجمة ناقصة (تطلع بالعربي):", *sorted(MISSING), sep="\n  ")
 
-used = sorted({g["img"].split("/")[-1][:-5] for g in DATA["ar"]["groups"] if "/photos/" in g["img"]} | set(HERO))
+used = sorted({g["img"].split("/")[-1][:-5] for g in DATA["ar"]["groups"] if "/photos/" in g["img"] or "/real/" in g["img"]} | set(HERO))
 credit_line = "، ".join(
     f'<a href="{credits[k]["page"]}" target="_blank" rel="noopener">{credits[k]["title"]}</a> '
     f'({credits[k]["artist"] or "?"}، {credits[k]["license"]})' for k in used if k in credits)
