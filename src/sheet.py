@@ -183,6 +183,17 @@ def plan_len(v):
 
 def dates(text, year_less=False):
     out = []
+    t = clean(text)
+    # تاريخ مخزون كرقم بالأكسل (46373 = 17-12-2026)
+    if re.fullmatch(r"4\d{4}(\.0+)?", t):
+        from datetime import timedelta
+        x = date(1899, 12, 30) + timedelta(days=int(float(t)))
+        return [x.strftime("%d-%m-%Y")]
+    # السنة أول («2026\12\24» أو «2026-12-24»)
+    for y, m, d in re.findall(r"(?<!\d)(20\d{2})[-./ ](\d{1,2})[-./ ](\d{1,2})(?!\d)", t):
+        d, m = int(d), int(m)
+        if 1 <= d <= 31 and 1 <= m <= 12 and "%02d-%02d-%s" % (d, m, y) not in out:
+            out.append("%02d-%02d-%s" % (d, m, y))
     for d, m, y in re.findall(r"(?<![\d:])(\d{1,2})[-./\\](\d{1,2})(?:[-./\\](\d{4}))?(?![\d:])", clean(text)):
         if not y and not year_less:
             continue
@@ -559,6 +570,8 @@ def load(path):
     # التواريخ اللي فاتت تنشال؛ بعدها الكروب يبقى بـ«شهر 12 (+100$)» من معلومات الكروب
     add("ماليزيا", lambda: (malaysia(my[0]), future(table_dates(my[0]))))
     add("ماليزيا بدون طيران", lambda: (malaysia(my[1]), []))
+    myn = tabs("ماليزيا راس السنة", "ماليزيا رأس السنة")
+    add("ماليزيا رأس السنة", lambda: (malaysia(myn[0]), future(table_dates(myn[0]))))
 
     sh = tabs("شرم الشيخ  ")
     add("شرم الشيخ", lambda: (opts(sh[0]), table_dates(sh[0])))
