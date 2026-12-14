@@ -22,14 +22,31 @@ LAT = re.compile(r"[A-Za-z]")
 
 # ---------------------------------------------------------------- قراءة xlsx بدون مكتبات
 def read_xlsx(path, visible=False):
-    """visible: التبويبات المخفية بالأكسل (قديمة) ما تنقرا."""
+    """visible: التبويبات والأسطر والأعمدة المخفية بالأكسل (قديمة) ما تنقرا، والنص المشطوب ما ينقرا."""
     N = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
     z = zipfile.ZipFile(path)
+    def struck(el):  # <strike/> أو <strike val="1"/> بخط الخلية أو جزء من النص
+        x = el.find(N + "strike") if el is not None else None
+        return x is not None and x.get("val", "1") not in ("0", "false")
+
     ss = []
     if "xl/sharedStrings.xml" in z.namelist():
         for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(N + "si"):
-            ss.append("".join(t.text or "" for t in si.iter(N + "t")))
+            runs = si.findall(N + "r")
+            if visible and runs:  # نص بيه جزء مشطوب: الجزء المشطوب ينشال
+                ss.append("".join(t.text or "" for r in runs if not struck(r.find(N + "rPr")) for t in r.iter(N + "t")))
+            else:
+                ss.append("".join(t.text or "" for t in si.iter(N + "t")))
+    strike_xf = set()  # أنماط الخلايا اللي خطها مشطوب
+    if visible and "xl/styles.xml" in z.namelist():
+        stl = ET.fromstring(z.read("xl/styles.xml"))
+        fonts = [struck(f) for f in (stl.find(N + "fonts") if stl.find(N + "fonts") is not None else [])]
+        xfs = stl.find(N + "cellXfs")
+        for i, x in enumerate(xfs if xfs is not None else []):
+            fid = int(x.get("fontId", 0))
+            if fid < len(fonts) and fonts[fid]:
+                strike_xf.add(str(i))
     rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
 
     def col(ref):
@@ -63,6 +80,8 @@ def read_xlsx(path, visible=False):
                 else:
                     val = v.text if v is not None else ""
                 val = (val or "").strip()
+                if c.get("s") in strike_xf:  # خلية مشطوبة بالأكسل ما تنقرا
+                    continue
                 if val and col(c.get("r")) not in hide:
                     r[col(c.get("r"))] = val
             if r:
@@ -259,8 +278,16 @@ def tables(rows, gaps=False):
                 continue
             if not any(clean(r[h[f]]) for f in ("sell", "hotel", "dur", "hotel2") if f in h):
                 # سطر بيه خلية أو خليتين بس (مثل العمولة) وبعده أسعار بنفس الجدول: ما يوقف الجدول
-                nxt = rows[j + 1] + [""] * 30 if j + 1 < len(rows) and not header(rows[j + 1]) else None
-                if nxt and sum(1 for x in rows[j] if clean(x)) <= 2 and money(clean(nxt[h["sell"]])) is not None:
+                # (أو أسطر انشطبت بالأكسل) وبعدها أسعار بنفس الجدول خلال 3 أسطر: ما يوقف الجدول
+                nxt = None
+                for k in range(j + 1, min(j + 4, len(rows))):
+                    if header(rows[k]):
+                        break
+                    rk = rows[k] + [""] * 30
+                    if money(clean(rk[h["sell"]])) is not None:
+                        nxt = rk
+                        break
+                if nxt and sum(1 for x in rows[j] if clean(x)) <= 2:
                     j += 1
                     continue
                 break
