@@ -140,11 +140,18 @@ def apply_sheet(path):
                 # الأكسل غيّر أنواع الفيزا: الأسطر تصير مثل الأكسل، وكل نوع يحتفظ بملاحظته إذا كان موجود قبل
                 old = {kind(v["نوع التأشيرة"]): v for v in rows}
                 own = ("نوع التأشيرة", "مدة الإصدار", "سعر البيع", "الصلاحية", "ملاحظات")
-                fresh = []
+                fresh, used_old = [], set()
+                digits = lambda x: re.sub(r"\D", "", x or "")
                 for d, p, val, t in lv:
                     v = dict(rows[0])
-                    v.update({k: (old.get(kind(t)) or {}).get(k, "") for k in own})
-                    v["نوع التأشيرة"] = v["نوع التأشيرة"] or t
+                    # النوع القديم بنفس الاسم، وإذا الاسم فاضي أو تغيّر: النوع القديم بنفس السعر
+                    o = old.get(kind(t)) if t else None
+                    if o is None or id(o) in used_old:
+                        o = next((x for x in rows if id(x) not in used_old and digits(x["سعر البيع"]) == digits(p)), None)
+                    if o is not None:
+                        used_old.add(id(o))
+                    v.update({k: (o or {}).get(k, "") for k in own})
+                    v["نوع التأشيرة"] = v["نوع التأشيرة"] or re.sub(r"\s+", " ", t).strip()
                     fresh.append(v)
                 rows = fresh
                 new[c] = rows
