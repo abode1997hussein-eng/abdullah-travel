@@ -599,6 +599,7 @@ def load(path):
     add("ماليزيا بدون طيران", lambda: (malaysia(my[1]), []))
     myn = tabs("ماليزيا راس السنة", "ماليزيا رأس السنة")
     add("ماليزيا رأس السنة", lambda: (malaysia(myn[0]), future(table_dates(myn[0]))))
+    add("ماليزيا رأس السنة بدون طيران", lambda: (malaysia(pick(myn, lambda t: "بدون طيران" in t[0])), []))
 
     sh = tabs("شرم الشيخ  ")
     add("شرم الشيخ", lambda: (opts(sh[0]), table_dates(sh[0])))
@@ -815,7 +816,9 @@ def load(path):
         rows = find(book, "كيش ", "كيش")
         hi = next(i for i, r in enumerate(rows) if header(r))
         h = dict(header(rows[hi]))
-        end = next((i for i, r in enumerate(rows) if i > hi and r and "تعليمات" in r[0]), len(rows))
+        # نهاية الجدول: سطر «تعليمات وضوابط» اللي ما بيه سعر (التعليمات صارت أحياناً بخانة الملاحظات بأول سطر)
+        end = next((i for i, r in enumerate(rows) if i > hi and r and "تعليمات" in r[0]
+                    and money(clean(r[h["sell"]] if h["sell"] < len(r) else "")) is None), len(rows))
         body = [r for r in rows[hi + 1:end] if any(clean(x) for x in r[1:])]
         out = opts(("", h, body), prog=lambda v, _: plan_len(v.get("dur", "")))
         k, prev = 0, {}
@@ -823,13 +826,14 @@ def load(path):
             v = cells(h, r + [""] * 30, prev)
             if not r[1:2] or clean(r[1]) or clean(r[h["hotel"]] if h["hotel"] < len(r) else ""):
                 prev["_note"] = clean(r[1]) if len(r) > 1 and clean(r[1]) else prev.get("_note", "")
-                prev["_stars"] = str(v.get("stars", "").count("★")) or prev.get("_stars", "")
+                n = v.get("stars", "").count("★") or int((re.search(r"(\d)\s*نجو?م", v.get("hotel", "")) or [0, 0])[1])
+                prev["_stars"] = str(n) if n else prev.get("_stars", "")
             prev.update(v)
             if money(v.get("sell")) is None:
                 continue
             o = out[k]
             k += 1
-            name = re.sub(r"\s+", " ", re.sub(r"[ـ*]+", " ", v["hotel"])).strip()
+            name = re.sub(r"\s+", " ", re.sub(r"[ـ*]+|\d\s*نجو?م", " ", v["hotel"])).strip()
             m = re.match(r"ترنج\s*(\d)\s*ليالي\s*\+\s*[اآ]سمان\s*(\d)", name)
             if "فقط ترنج" in v.get("dur", ""):
                 name = "ترنج VIP (فطور وغداء)"
