@@ -511,6 +511,8 @@ def load(path):
     add("بانكوك", lambda: (opts(th_b()), future(table_dates(th_b()))))
     add("بانكوك + بوكيت", lambda: (opts(th_p()), future(table_dates(th_p()))))
     add("بانكوك + بتايا + بوكيت", lambda: (multi(th_3(), [c for c in (2, 3)]), future(table_dates(th_3()))))
+    th_pt = lambda: pick(th, lambda t: "بتايا" in t[0] and "بوكيت" not in t[0])
+    add("بانكوك + بتايا", lambda: (opts(th_pt()), future(table_dates(th_pt()))))
 
     def th_ny():
         rows, ds = [], []
@@ -679,16 +681,17 @@ def load(path):
 
     def kazim_ist():
         rows, ds = [], []
-        for t in tabs("كاظم الساهر اسطنبول راس السنة", " اسطنبول راس السنة& كاظم الساهر"):
+        for t in tabs("كاظم الساهر اسطنبول راس السنة", " اسطنبول راس السنة& كاظم الساهر", " اسطنبول راس السنة"):
             first = clean(t[2][0][t[1].get("date", 0)]) if t[2] else ""
-            air = "فلاي بغداد" if "فلاي" in first else "العراقية"
+            air = ("فلاي بغداد" if "فلاي" in first else "طيران أور" if re.search(r"طيران\s*اور", first) else
+                   "الخطوط العراقية" if "العراقي" in first else "")
             rows += opts(t, prog=lambda v, _, air=air, first=first: air + " · " + plan_len(v.get("dur") or first))
             ds += [d for d in table_dates(t) if d not in ds]
         return rows, ds
     add("حفلة كاظم الساهر رأس السنة في اسطنبول", kazim_ist)
 
     for name, tab in (("حفلة كاظم الساهر رأس السنة في بيروت – العراقية", ("بيروت راس السنه عراقية ",)),
-                      ("حفلة كاظم الساهر وشيرين رأس السنة في بيروت", ("بيروت حفلة كاظم&شيرين", "بيروت حفلة كاظم وشيرين"))):
+                      ("حفلة كاظم الساهر رأس السنة في بيروت", ("بيروت حفلة كاظم", "بيروت حفلة كاظم&شيرين", "بيروت حفلة كاظم وشيرين"))):
         t = one(*tab)
 
         def concert(t=t, tab=tab):
