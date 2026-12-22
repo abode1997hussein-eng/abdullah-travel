@@ -605,7 +605,7 @@ def load(path):
     add("ماليزيا رأس السنة", lambda: (malaysia(myn[0]), future(table_dates(myn[0]))))
     add("ماليزيا رأس السنة بدون طيران", lambda: (malaysia(pick(myn, lambda t: "بدون طيران" in t[0])), []))
 
-    sh = tabs("شرم الشيخ  ")
+    sh = tabs("شرم الشيخ  ", "شرم الشيخ شهر 1", "شرم الشيخ شهر 2", "شرم الشيخ")
     add("شرم الشيخ", lambda: (opts(sh[0]), table_dates(sh[0])))
     add("شرم الشيخ + القاهرة", lambda: (opts(sh[1]), table_dates(sh[1])))
 
