@@ -444,6 +444,8 @@ TRIED = set()  # كل كروب ينقرا من الأكسل؛ إذا ما انق
 def load(path):
     """يرجع {اسم الكروب: {"rows": [...], "dates": [...]}} وقائمة المشاكل."""
     book = read_xlsx(path, visible=True)  # بس التبويبات الظاهرة؛ المخفية قديمة
+    # تبويبات داخلية للشركة (عمولات الطيران…) ما تنقرا أبداً حتى لو بيها أرقام
+    book = {k: v for k, v in book.items() if not re.search(r"عمول", k)}
     live, errs = {}, []
     TRIED.clear()
 
