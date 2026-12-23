@@ -95,6 +95,12 @@ def apply_sheet(path):
             print("خلص موعده، انشال:", name)
             continue
         head = {k: v for k, v in r.items() if k not in OPT_KEYS}
+        # أوقات الطيران من الأكسل؛ وإذا الأكسل ما بيه أوقات، الأوقات المكتوبة يدوياً (قديمة) ما تطلع
+        fl = live[name].get("flight", "")
+        if fl:
+            head["تفاصيل الطيران"] = fl
+        elif re.search(r"\d{1,2}:\d{2}", head["تفاصيل الطيران"]):
+            head["تفاصيل الطيران"] = ""
         # إضافات وخصومات مكتوبة بالأكسل (بخانة التاريخ أو الملاحظات) تطلع بملاحظات الكروب، إذا مو مكتوبة أصلاً
         nums = lambda x: {re.sub(r"\D", "", n) for n in re.findall(r"\d[\d,.]*", x)} - {""}
         have = nums(head["ملاحظة"] + head["التواريخ"])
