@@ -354,6 +354,27 @@ def table_notes(tbls):
     return out
 
 
+def table_flight(tbls):
+    """أوقات الطيران المكتوبة بالأكسل (الذهاب 16:40، ترانزيت…، «نجف - كيش» ثم 16:00) ← تفاصيل الطيران."""
+    out = []
+    for title, h, body in tbls:
+        cols = {i for f, i in h.items() if f in PRICED and f != "dur"}
+        for t in [title] + [c for r in body for i, c in enumerate(r) if i not in cols]:
+            ls = [re.sub(r"\s+", " ", x).strip(" -=*•") for x in clean(t).split("\n")]
+            ls = [x for x in ls if x]
+            for k, x in enumerate(ls):
+                if not re.search(r"(?<!\d)\d{1,2}:\d{2}(?!\d)", x):
+                    continue
+                if re.fullmatch(r"[\d:\s]+(صباحا|صباحاً|مساء|مساءً|ظهرا|ظهراً|ص|م)?", x) and k:
+                    x = ls[k - 1] + " " + x  # الوقت بسطر لوحده: ينربط بالسطر اللي قبله
+                if not re.search(r"[؀-ۿ]", x):
+                    continue
+                x = re.sub(r"\s+", " ", x).strip()
+                if x not in out:
+                    out.append(x)
+    return " · ".join(out[:6])
+
+
 def opts(tbl, prog=None, single_diff=False):
     """أسطر الجدول ← خيارات الكروب بنفس أعمدة data.py."""
     USED.append(tbl)
@@ -457,7 +478,8 @@ def load(path):
             rows, ds = got[0], got[1]
             if not rows:
                 raise ValueError("ما بيه أسعار")
-            live[name] = {"rows": rows, "dates": ds, "notes": (list(got[2]) if len(got) > 2 else []) + table_notes(USED)}
+            live[name] = {"rows": rows, "dates": ds, "notes": (list(got[2]) if len(got) > 2 else []) + table_notes(USED),
+                          "flight": table_flight(USED)}
         except Exception as e:  # noqa: BLE001 — كروب واحد خربان ما يوقف الباقي
             errs.append("%s: %s" % (name, e))
 
