@@ -824,7 +824,8 @@ def load(path):
         title, h, body = one("دبي راس السنة", "دبي رأس السنة")
         h = dict(h)
         if "dur" not in h:
-            h["dur"] = next(i for i, c in enumerate(body[0]) if i != h.get("date") and re.search(r"\d\s*ايام", c))
+            # أول سطر بيه المدة (أحياناً أول سطر بالجدول بس اسم الفندق والمدة بالسطر اللي بعده)
+            h["dur"] = next(i for r in body for i, c in enumerate(r) if i != h.get("date") and re.search(r"\d\s*ايام", c))
         t = (title, h, body)
         return opts(t, prog=lambda v, _: plan_len(v["dur"])), future(table_dates(t))
     add("دبي رأس السنة", dxb_ny)
