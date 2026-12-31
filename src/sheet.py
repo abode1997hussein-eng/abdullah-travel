@@ -109,6 +109,9 @@ def lines(s):
 def money(v):
     """'1075.0' '$460' '460$' '1,250,000' → رقم صحيح، أو None."""
     s = clean(v).replace("٬", "").replace("،", ",").replace("$", "")
+    # رقم ناقص صفر بالأكسل («1,210,00»): ما ينعرف السعر الصحيح، فما ينشر
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+,\d{1,2}|\d{1,3}(?:\.\d{3})+\.\d{1,2}", s.strip()):
+        return None
     # دينار بنقاط أو فواصل للآلاف: 1.385.000 / 2,475.000 / 810.000
     t = re.search(r"(?<![\d.,])\d{1,3}(?:[.,]\d{3})+(?![\d.,])", s)
     if t and not AR.search(s.replace("الف", "")):
@@ -146,6 +149,11 @@ def hotel(cell):
     ls = [y.strip() for x in ls for y in (x.split("/") if AR.search(x) and LAT.search(x) else [x])]
     ls = [x for x in ls if x]
     ar = [x for x in ls if AR.search(x) and not EXTRA.search(x)]
+    # «فندق تمر ان بدون افطار»: الاسم والملاحظة بنفس السطر ← ينشال «بدون افطار» ويبقى الاسم
+    named = [re.sub(r"\s*(?:بدون|مع)\s*(?:(?:ا|إ)فطار|فطور)|\s*عرض خاص", "", x).strip()
+             for x in ls if AR.search(x) and EXTRA.search(x) and x.startswith("فندق")]
+    if named and named[0] != "فندق" and (not ar or ar[0].startswith(("منطقة", "شارع"))):
+        ar = named + ar
     la = [x for x in ls if LAT.search(x) and not AR.search(x)]
     la = [re.sub(r"\b\d\s*stars?\b|\bVIP\b|\bHOTEL\b(?=\s*$)", "", x, flags=re.I).strip(" &+") for x in la]
     la = [x for x in la if LAT.search(x)]
@@ -213,7 +221,9 @@ def dates(text, year_less=False):
         d, m = int(d), int(m)
         if 1 <= d <= 31 and 1 <= m <= 12 and "%02d-%02d-%s" % (d, m, y) not in out:
             out.append("%02d-%02d-%s" % (d, m, y))
-    for d, m, y in re.findall(r"(?<![\d:])(\d{1,2})[-./\\](\d{1,2})(?:[-./\\](\d{4}))?(?![\d:])", clean(text)):
+    # تاريخين لازكين بالأكسل («08-01-202709-01-2027») ← ينفصلون
+    t = re.sub(r"(20\d{2})(?=\d{1,2}[-./\\]\d{1,2}[-./\\]20\d{2})", r"\1 ", t)
+    for d, m, y in re.findall(r"(?<![\d:])(\d{1,2})[-./\\](\d{1,2})(?:[-./\\](\d{4}))?(?![\d:])", t):
         if not y and not year_less:
             continue
         d, m = int(d), int(m)
@@ -627,13 +637,57 @@ def load(path):
     add("ماليزيا رأس السنة", lambda: (malaysia(myn[0]), future(table_dates(myn[0]))))
     add("ماليزيا رأس السنة بدون طيران", lambda: (malaysia(pick(myn, lambda t: "بدون طيران" in t[0])), []))
 
-    sh = tabs("شرم الشيخ  ", "شرم الشيخ شهر 1", "شرم الشيخ شهر 2", "شرم الشيخ")
-    add("شرم الشيخ", lambda: (opts(sh[0]), table_dates(sh[0])))
-    add("شرم الشيخ + القاهرة", lambda: (opts(sh[1]), table_dates(sh[1])))
+    def sections(tbls):
+        """جدول بيه أكثر من قسم بنفس العناوين (شرم فقط ثم شرم & القاهرة): كل قسم يبدي بخلية بعمود التاريخ."""
+        out = []
+        for title, h, body in tbls:
+            c, cur = h.get("date", 0), []
+            for r in body:
+                if cur and c < len(r) and clean(r[c]):
+                    out.append((title, h, cur))
+                    cur = []
+                cur.append(r)
+            if cur:
+                out.append((title, h, cur))
+        return out
 
-    cai = tabs("كروبات القاهره بغداد ", "القاهره ", "القاهرة ")
-    add("القاهرة", lambda: (opts(cai[0]), table_dates(cai[0])))
-    add("القاهرة + شرم الشيخ", lambda: (opts(cai[1]), table_dates(cai[1])))
+    def first_cell(t):
+        return t[2][0][t[1].get("date", 0)] if t[2] else ""
+
+    sh = sections(tabs("شرم الشيخ  ", "شرم الشيخ شهر 1", "شرم الشيخ شهر 2", "شرم الشيخ"))
+    sh_only = lambda: pick(sh, lambda t: not re.search("قاهر", first_cell(t)))
+    sh_cai = lambda: pick(sh, lambda t: re.search("قاهر", first_cell(t)))
+    add("شرم الشيخ", lambda: (opts(sh_only()), future(table_dates(sh_only()))))
+    add("شرم الشيخ + القاهرة", lambda: (opts(sh_cai()), future(table_dates(sh_cai()))))
+
+    # القاهرة: تبويب لكل مطار (بغداد، أربيل، البصرة)، وبكل تبويب «القاهرة فقط» و«القاهرة & شرم الشيخ».
+    # تبويب «القاهرة» القديم (مطار بغداد بس) يبقى ينقرا إذا رجع.
+    CAI_TABS = [("بغداد", ("قاهره من بغداد ", "كروبات القاهره بغداد ", "القاهره ", "القاهرة ")),
+                ("أربيل", ("قاهره من اربيل ",)), ("البصرة", ("قاهره من البصرة ",))]
+    cai_tabs = []
+    for city, names in CAI_TABS:
+        try:
+            cai_tabs.append((city, sections(tables(find(book, *names)))))
+        except KeyError as e:
+            if city == "بغداد":
+                errs.append(str(e).strip("'"))
+
+    def cairo(with_ssh):
+        rows, ds, notes = [], [], []
+        many = len(cai_tabs) > 1
+        for city, secs in cai_tabs:
+            t = next((t for t in secs if bool(re.search("شرم", first_cell(t))) == with_ssh), None)
+            if t is None:
+                continue
+            pre = ("من %s · " % city) if many else ""
+            rows += opts(t, prog=lambda v, _, pre=pre: pre + plan_len(v.get("dur") or first_cell(t)))
+            got = future(table_dates(t))
+            ds += [d for d in got if d not in ds]
+            if many and got:
+                notes.append("رحلات %s: %s" % (city, "، ".join(got)))
+        return rows, sorted(ds, key=lambda d: d[6:] + d[3:5] + d[:2]), notes
+    add("القاهرة", lambda: cairo(False))
+    add("القاهرة + شرم الشيخ", lambda: cairo(True))
 
     for name, tab in (("مسقط من بغداد", ("مسقط بغداد  ", "مسقط بغداد& اربيل   ", "رحلات مسقط", "مسقط")), ("مسقط من أربيل", ("مسقط اربيل ",))):
         t = one(*tab)
@@ -812,7 +866,7 @@ def load(path):
     add("اسطنبول + أنطاليا", ist_ayt)
 
     # تبويب «دبي»: إذا بيه حفلة راشد الماجد ينقرا كروب الحفلة، وإلا كروب دبي العادي (مو الاثنين)
-    dxb = one("دبي ")
+    dxb = one("دبي ", "رحلات دبي ")
     rashed = bool(dxb) and any("راشد" in c for r in [[dxb[0]]] + dxb[2] for c in r)
     if not rashed:
         # المدة بعمود «عدد الايام»، وإذا انشال العمود تنقرا من خلية التاريخ («كروب دبي 6 ايام 5 ليالي»)
@@ -838,6 +892,11 @@ def load(path):
             rows += opts(t, prog=lambda v, _, pl=pl: pl)
         return rows, []
     add("كأس السوبر الإسباني في اسطنبول", supercup)
+
+    # حفلة أصالة نصري باسطنبول: سطر 6 أيام وسطر 8 أيام لكل فندق، والتواريخ لكل مدة بالخلية الأولى
+    asa = one("اصالة نصري اسطنبول ", "أصالة نصري اسطنبول ")
+    add("حفلة أصالة نصري في اسطنبول",
+        lambda: (opts(asa, prog=lambda v, _: "فلاي بغداد · " + plan_len(v["dur"])), future(table_dates(asa))))
 
     # كيش: سطر العناوين فوق عنوان التبويب، والأسطر لحد «تعليمات وضوابط»
     def kish():
