@@ -377,6 +377,7 @@ D.update({
     "إسبانيا": ("Spain", "ئیسپانیا"),
     "ألمانيا": ("Germany", "ئەڵمانیا"),
     "هولندا": ("Netherlands", "هۆڵەندا"),
+    "حفلة أصالة نصري في اسطنبول": ("Assala Nasri concert in Istanbul", "ئاهەنگی ئەسالە نەسری لە ئەستەنبوڵ"),
     "حفلة كاظم الساهر رأس السنة في اسطنبول": ("Kadim Al Sahir New Year's concert in Istanbul", "ئاهەنگی سەری ساڵی کازم ئەلساهیر لە ئەستەنبوڵ"),
     "حفلة كاظم الساهر رأس السنة في بيروت – العراقية": ("Kadim Al Sahir New Year's concert in Beirut – Iraqi Airways", "ئاهەنگی سەری ساڵی کازم ئەلساهیر لە بەیروت – هێڵی عێراقی"),
     "حفلة كاظم الساهر رأس السنة في بيروت – طيران العالمية": ("Kadim Al Sahir New Year's concert in Beirut – Global Airways", "ئاهەنگی سەری ساڵی کازم ئەلساهیر لە بەیروت – گلۆباڵ"),
